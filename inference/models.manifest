@@ -1,0 +1,22 @@
+# Pinned model artifacts. An unattended pipeline must not silently change models.
+#
+# VERIFY THESE ARE STILL THE RIGHT PICKS BEFORE YOU DOWNLOAD. The local coding
+# model landscape moves fast, and the night-worker choice in particular is worth
+# re-checking against current SWE-bench-style numbers rather than inherited from
+# a config file.
+#
+# format: <sha256>  <filename>  <hf-repo>  <role>
+
+# --- DAY: FIM autocomplete. BASE model, not Instruct — the base variants carry
+#     the fill-in-middle tokens that /infill needs. ~4.7GB.
+PENDING  qwen2.5-coder-7b-q4_k_m.gguf   bartowski/Qwen2.5-Coder-7B-GGUF        fim
+PENDING  qwen2.5-coder-3b-q5_k_m.gguf   bartowski/Qwen2.5-Coder-3B-GGUF        fim-fast
+
+# --- NIGHT: bulk worker. Fully GPU-resident, ~7GB at 32K with q8 KV.
+PENDING  qwen3.5-9b-q4_k_m.gguf         <verify-current-repo>                  night-worker
+
+# --- NIGHT: capable worker. ~20GB on disk; ~18GB of experts live in RAM.
+PENDING  qwen3.6-35b-a3b-q4_k_m.gguf    <verify-current-repo>                  night-worker-big
+
+# After downloading:  sha256sum models/*.gguf  and paste the hashes above.
+# Then `make verify-models` refuses to start on a mismatch.
