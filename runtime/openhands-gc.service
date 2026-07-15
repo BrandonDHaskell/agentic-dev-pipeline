@@ -1,0 +1,9 @@
+[Unit]
+Description=Prune OpenHands trajectories and dead containers
+[Service]
+Type=oneshot
+User=agent
+ExecStart=/usr/bin/find /home/agent/.openhands/conversations -mindepth 1 -maxdepth 1 -mtime +3 -exec rm -rf {} +
+ExecStart=/usr/bin/find /srv/agent/work -mindepth 1 -maxdepth 1 -mtime +2 -exec rm -rf {} +
+ExecStart=/usr/bin/docker container prune -f
+ExecStart=/usr/bin/docker image prune -f

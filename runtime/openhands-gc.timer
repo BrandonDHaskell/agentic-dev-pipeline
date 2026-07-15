@@ -1,0 +1,7 @@
+[Unit]
+Description=Daily agent GC
+[Timer]
+OnCalendar=*-*-* 08:30:00
+Persistent=false
+[Install]
+WantedBy=timers.target

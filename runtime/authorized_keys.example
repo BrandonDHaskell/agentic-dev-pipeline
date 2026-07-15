@@ -1,0 +1,4 @@
+# /home/agent/.ssh/authorized_keys on the runtime VM.
+# restrict = no PTY, no forwarding, no X11. command= overrides whatever the
+# client sends; from= pins to the laptop's static lease.
+restrict,from="192.168.1.20",command="/opt/agent/dispatch-wrapper.sh" ssh-ed25519 AAAA...PASTE_LAPTOP_DISPATCH_PUBKEY... laptop-dispatch
