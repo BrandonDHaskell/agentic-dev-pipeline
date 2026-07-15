@@ -1,0 +1,7 @@
+[Unit]
+Description=Agentic dev pipeline (orchestration)
+Wants=postgres.service litellm.service prometheus.service grafana.service
+Wants=night-preflight.timer night-dispatch.timer night-terminate.timer
+Wants=night-teardown.timer day-profile.timer morning-report.timer
+[Install]
+WantedBy=default.target
