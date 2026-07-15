@@ -1,0 +1,27 @@
+[Unit]
+Description=LiteLLM gateway — the credential airlock
+PartOf=pipeline.target
+Requires=postgres.service
+After=postgres.service
+
+[Container]
+# PIN BY DIGEST. >=1.83.0. The March 2026 supply-chain incident was this image.
+Image=ghcr.io/berriai/litellm:v1.83.0
+ContainerName=litellm
+Network=pipeline.network
+PublishPort=127.0.0.1:4000:4000
+Volume=%h/agentic-dev-pipeline/orchestration/litellm/config.yaml:/app/config.yaml:ro,Z
+Volume=%h/agentic-dev-pipeline/orchestration/litellm/secret_scanner.py:/app/secret_scanner.py:ro,Z
+EnvironmentFile=%h/pipeline-state/.env
+Exec=--config /app/config.yaml --port 4000
+User=1000
+ReadOnly=true
+Tmpfs=/tmp
+NoNewPrivileges=true
+DropCapability=ALL
+HealthCmd=curl -fsS http://localhost:4000/health/liveliness || exit 1
+HealthInterval=30s
+
+[Service]
+Slice=pipeline.slice
+Restart=always
