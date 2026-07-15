@@ -1,0 +1,13 @@
+# Domains the deps phase may reach. Regex, one per line.
+# Keep this tight. Every entry is a place a poisoned build script could reach.
+^([a-z0-9-]+\.)?pypi\.org$
+^files\.pythonhosted\.org$
+^([a-z0-9-]+\.)?npmjs\.org$
+^registry\.npmjs\.org$
+^([a-z0-9-]+\.)?crates\.io$
+^static\.crates\.io$
+^([a-z0-9-]+\.)?github\.com$
+^codeload\.github\.com$
+^objects\.githubusercontent\.com$
+# the gateway, if any deps step needs the worker model (rare)
+^192\.168\.1\.20$

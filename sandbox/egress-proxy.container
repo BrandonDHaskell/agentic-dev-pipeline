@@ -1,0 +1,14 @@
+[Unit]
+Description=Sandbox egress proxy — domain allowlist for the deps phase
+[Container]
+Image=docker.io/vimagick/tinyproxy:latest
+ContainerName=egress-proxy
+Network=sandbox-egress
+Network=sandbox-internal
+Volume=%h/sandbox/egress-proxy/tinyproxy.conf:/etc/tinyproxy/tinyproxy.conf:ro,Z
+Volume=%h/sandbox/egress-proxy/allowlist:/etc/tinyproxy/allowlist:ro,Z
+NoNewPrivileges=true
+[Service]
+Restart=always
+[Install]
+WantedBy=default.target
