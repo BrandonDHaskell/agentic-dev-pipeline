@@ -1,0 +1,53 @@
+[Unit]
+Description=llama-swap — day/night model router
+Documentation=https://github.com/mostlygeek/llama-swap
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=llama
+Group=llama
+
+# Binds 0.0.0.0 because the LAPTOP's gateway must reach night-worker.
+# FIM is loopback (my editor is on this box) but llama-swap fronts both on one
+# port, so the listener is exposed. nftables does the actual restricting —
+# see inference/nftables-llama.nft. Do not skip that.
+ExecStart=/opt/inference/bin/llama-swap \
+  --config /opt/inference/llama-swap.yaml \
+  --listen 0.0.0.0:9292
+
+# --- The MoE needs to pin ~18GB of experts. Without this, --mlock fails and the
+#     kernel is free to page experts out mid-run.
+LimitMEMLOCK=infinity
+LimitNOFILE=65536
+
+# --- Hardening. This process is reachable from the laptop, which is reachable
+#     from the agent VM. Treat it as exposed.
+NoNewPrivileges=true
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/inference/logs
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryDenyWriteExecute=false      # CUDA JIT needs W+X. Leave this false.
+
+# --- GPU access. If CUDA fails to init, comment this whole block out first
+#     when debugging — cgroup device filters are the usual culprit.
+DevicePolicy=closed
+DeviceAllow=/dev/nvidia0 rw
+DeviceAllow=/dev/nvidiactl rw
+DeviceAllow=/dev/nvidia-uvm rw
+DeviceAllow=/dev/nvidia-uvm-tools rw
+DeviceAllow=/dev/nvidia-modeset rw
+
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

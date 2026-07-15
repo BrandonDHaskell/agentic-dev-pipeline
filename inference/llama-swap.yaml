@@ -1,0 +1,111 @@
+# =============================================================================
+# llama-swap — the day/night profile mechanism.
+#
+# There is no "profile flip" script. llama-swap IS the flip. It reads the
+# `model` field on the incoming request, loads that model, and evicts whatever
+# else was resident. The 23:00 timer does not switch profiles; it simply asks
+# for `night-worker`, and FIM gets evicted to make room.
+#
+# NO `groups:` BLOCK IS DEFINED, AND THAT IS DELIBERATE.
+# llama-swap's default is one-model-at-a-time with automatic swapping, which is
+# because on 8GB of VRAM nothing can coexist anyway. Groups exist to let models
+# run *simultaneously*. At 8GB there is no VRAM for that.
+# =============================================================================
+
+healthCheckTimeout: 600      # the MoE loads ~18GB off NVMe. Be patient.
+logLevel: info
+startPort: 10001
+
+macros:
+  # NOTE: binds to LOOPBACK. llama-swap itself is the only thing that talks to
+  # these; it fronts them on 9292.
+  server: >
+    /opt/inference/llama.cpp/build/bin/llama-server
+    --host 127.0.0.1 --port ${PORT}
+    --flash-attn on
+    --no-webui
+    --metrics
+
+models:
+
+  # ---------------------------------------------------------------------------
+  #   DAY
+  # ---------------------------------------------------------------------------
+  # Loopback only my IDE runs on this machine, so FIM never touches
+  # the network. Latency budget is ~200ms; a round trip through the laptop would
+  # eat most of it, and llama.cpp's /infill isn't OpenAI-shaped anyway.
+  # ---------------------------------------------------------------------------
+  "fim":
+    cmd: |
+      ${server}
+      -m /opt/inference/models/qwen2.5-coder-7b-q4_k_m.gguf
+      -ngl 99
+      --ctx-size 16384
+      --cache-type-k q8_0 --cache-type-v q8_0
+      --cache-reuse 256
+      --batch-size 512 --ubatch-size 512
+      --parallel 2
+  # Use 900 seconds rather than 0 because this machine is also used for gaming.
+  # The model occupies roughly 5 GB of the available 8 GB of VRAM, while a game
+  # running at 1440p may consume the remainder, so both workloads cannot 
+  # coexist. After 15 minutes of inactivity, the model unloads itself. The next
+  # completion incurs an approximately three-second cold start from the 
+  # PCIe 5.0 NVMe drive, after which the model remains warm until the next idle timeout.
+    ttl: 900
+
+  # Fallback if 7B feels sluggish. Decode is ~3x faster; FIM quality is lower.
+  # Try `fim` first. If ghost text lags behind your typing, switch to this.
+  "fim-fast":
+    cmd: |
+      ${server}
+      -m /opt/inference/models/qwen2.5-coder-3b-q5_k_m.gguf
+      -ngl 99
+      --ctx-size 16384
+      --cache-type-k q8_0 --cache-type-v q8_0
+      --cache-reuse 256
+    ttl: 900
+
+  # ---------------------------------------------------------------------------
+  #   NIGHT.
+  # ---------------------------------------------------------------------------
+  # The gateway's `local-worker` alias points here.
+  #
+  # This is the DEFAULT night worker, and it is deliberately the 9B, not the MoE.
+  # The local model does bulk subtasks — summarise these 40 files, classify these
+  # diffs, first-pass triage. For that, throughput beats capability: 55 tok/s
+  # fully GPU-resident beats ~20 tok/s hybrid. Claude does the thinking.
+  # ---------------------------------------------------------------------------
+  "night-worker":
+    cmd: |
+      ${server}
+      -m /opt/inference/models/qwen3.5-9b-q4_k_m.gguf
+      -ngl 99
+      --ctx-size 32768
+      --cache-type-k q8_0 --cache-type-v q8_0
+      --threads 16
+      --parallel 4
+    ttl: 0        # stays put all night while nothing else is happening.
+
+  # The capable-but-slow option. Use it when a subtask actually needs reasoning
+  # depth and can afford ~20 tok/s.
+  #
+  # -ncmoe is the whole shebang: attention + shared layers on the GPU, expert
+  # FFNs in RAM. Only ~3B params activate per token, so we read ~1.7GB per
+  # token instead of the ~20GB a dense 32B would demand. THAT is why an 8GB
+  # card can touch a 35B model, and why a dense 32B on the same card is a trap.
+  #
+  # RUN ./tune-ncmoe.sh AND SET THIS. 999 = all experts in RAM (safe, slowest).
+  "night-worker-big":
+    cmd: |
+      ${server}
+      -m /opt/inference/models/qwen3.6-35b-a3b-q4_k_m.gguf
+      -ngl 99
+      --n-cpu-moe 999
+      --ctx-size 32768
+      --cache-type-k q8_0 --cache-type-v q8_0
+      --threads 16
+      --mlock
+    ttl: 0
+    # --mlock pins ~18GB of experts so the kernel can never page them out
+    # mid-run. Requires LimitMEMLOCK=infinity in the unit file. You have 96GB;
+    # use it.

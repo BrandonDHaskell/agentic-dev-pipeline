@@ -1,0 +1,27 @@
+#!/usr/sbin/nft -f
+# Port 9292 is reachable from exactly two places: this box (loopback, for FIM)
+# and the laptop (for night-worker). Nothing else on the LAN has any business
+# talking to the inference engine.
+#
+# Merge into the workstation's ruleset. Do NOT `nft -f` this standalone —
+# it has no other rules and will lock out.
+
+table inet filter {
+  chain input {
+    type filter hook input priority filter; policy drop;
+    ct state established,related accept
+    iif lo accept
+
+    # llama-swap: laptop only.
+    ip saddr 192.168.1.20 tcp dport 9292 accept    # <-- laptop's static lease
+
+    # node_exporter + GPU exporter: laptop's Prometheus only.
+    ip saddr 192.168.1.20 tcp dport { 9100, 9835 } accept
+
+    # SSH: laptop only (the forced-command dispatch key lands on the VM, but I
+    # still want to reach the host).
+    ip saddr 192.168.1.0/24 tcp dport 22 accept
+
+    counter drop
+  }
+}
