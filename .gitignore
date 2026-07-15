@@ -1,0 +1,72 @@
+# =============================================================================
+# agentic-dev-pipeline/.gitignore
+#
+# Principle: this repo is PUBLIC-SAFE by construction. Nothing secret lives in
+# the tree (secrets live in ~/pipeline-state/ (orchestration)) and are injected
+# at runtime. This file is the backstop that keeps an accidental `git add -A`
+# from turning a config repo into a credential leak.
+# =============================================================================
+
+# ---- secrets & credentials (the things that must NEVER land in git) ----
+.env
+.env.*
+!.env.example                 # the template IS tracked; the filled-in one is not
+*.key
+*.pem
+*.p12
+id_ed25519*
+id_rsa*
+id_ecdsa*
+*.pub                         # public keys too — they identify your hosts
+authorized_keys               # the real one; authorized_keys.example is tracked
+!authorized_keys.example
+*_token
+*.token
+credentials
+secrets/
+
+# ---- runtime state (generated per-run, never source) ----
+run/
+pipeline-state/
+*.log
+trajectory*.jsonl
+last-night.json
+*.pid
+
+# ---- models (a stray 20GB GGUF is a repo you'll want to rewrite) ----
+*.gguf
+*.safetensors
+*.bin
+models/
+!models.manifest              # the pinned-hash manifest is source; the weights are not
+
+# ---- container / VM artifacts ----
+*.qcow2
+*.img
+*.iso
+pgdata/
+promdata/
+grafanadata/
+
+# ---- pinned-digest overrides you resolve locally ----
+# (the .container files reference digests; if you keep a resolved-digests file
+#  out of tree, ignore it here)
+*.digest.local
+
+# ---- language / tooling cruft ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# ---- editor / OS ----
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+.direnv/

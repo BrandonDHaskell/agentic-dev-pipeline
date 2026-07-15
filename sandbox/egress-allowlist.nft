@@ -1,0 +1,54 @@
+#!/usr/sbin/nft -f
+# =============================================================================
+# THE anti-injection control. Lives on the runtime VM. VM-level backstop to
+# Docker's own network isolation — belt to Docker's suspenders.
+#
+# Prompt injection's payoff is reaching attacker infrastructure: exfiltrate a
+# secret, curl a payload, phone home. None of that works if the packet cannot
+# leave. This rule is what makes "the agent read a poisoned issue body" a
+# non-event instead of a breach.
+#
+# Policy:
+#   * containers on sandbox-internal  -> can reach ONLY the egress proxy
+#   * the egress proxy                -> can reach registries + the gateway
+#   * the gate container (network none)-> nothing, enforced by Docker directly
+#   * the VM itself                   -> gateway + DNS only; no arbitrary egress
+#
+# Docker rewrites nftables/iptables on its own. The DOCKER-USER-equivalent hook
+# here is the `forward` chain evaluated BEFORE Docker's accept rules via a low
+# priority number. Verify with `nft list ruleset` after Docker starts — if
+# Docker's rules shadow these, move this table to priority -200.
+# =============================================================================
+
+define GATEWAY   = 192.168.1.20      # laptop
+define PROXY_NET = 172.30.0.0/24     # sandbox-egress bridge (proxy side)
+define INT_NET   = 172.31.0.0/24     # sandbox-internal bridge (agent side)
+
+table inet sandbox {
+  chain forward {
+    type filter hook forward priority -200; policy drop;
+    ct state established,related accept
+
+    # agent containers may speak ONLY to the proxy, ONLY on 8888
+    ip saddr $INT_NET ip daddr $PROXY_NET tcp dport 8888 accept
+
+    # the proxy reaches out (registries, gateway). It is the one hole, and it
+    # only forwards allowlisted DOMAINS (see tinyproxy.conf), so a raw IP
+    # connection attempt through it dies at the proxy, not here.
+    ip saddr $PROXY_NET accept
+
+    # everything else between/through containers: dropped and logged
+    counter log prefix "sandbox-fwd-drop " drop
+  }
+
+  chain output {
+    type filter hook output priority 0; policy accept;
+    # The VM's own egress. openhands (the controller) reaches the gateway for
+    # LLM calls; nothing else should leave. Tighten to drop-by-default once
+    # you've confirmed provisioning (apt/uv/docker pulls) is complete.
+    #
+    # ip daddr $GATEWAY tcp dport 4000 accept
+    # udp dport 53 accept
+    # ... then: policy drop
+  }
+}
