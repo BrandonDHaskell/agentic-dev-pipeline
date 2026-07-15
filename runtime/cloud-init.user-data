@@ -1,0 +1,20 @@
+#cloud-config
+hostname: agent-vm
+users:
+  - name: agent
+    sudo: false                       # the agent user has NO sudo. Deliberate.
+    shell: /bin/bash
+    ssh_authorized_keys: []           # from ssh/authorized_keys.example
+package_update: true
+packages: [docker.io, git, jq, python3, curl, ca-certificates]
+write_files:
+  - path: /etc/docker/daemon.json
+    content: |
+      {"icc": false, "no-new-privileges": true, "live-restore": true,
+       "default-ulimits": {"nofile": {"Hard": 4096, "Soft": 4096}}}
+runcmd:
+  - [ systemctl, enable, --now, docker ]
+  - [ mkdir, -p, /srv/agent/work, /srv/agent/trajectories, /var/log/agent ]
+  - [ chown, -R, "agent:agent", /srv/agent ]
+  - su - agent -c 'curl -LsSf https://astral.sh/uv/install.sh | sh'
+  - su - agent -c '~/.local/bin/uv tool install openhands --python 3.12'

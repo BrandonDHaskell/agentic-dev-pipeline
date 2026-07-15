@@ -1,0 +1,26 @@
+# OpenHands config for the runtime VM. Most operational settings arrive as env
+# from run-task.sh (via SSH AcceptEnv) and are applied with --override-with-envs.
+# This file holds only what doesn't change per task.
+
+[core]
+workspace_base = "/srv/agent/work"
+save_trajectory_path = "/srv/agent/trajectories"
+# Trajectories accumulate in ~/.openhands/conversations/. openhands-gc.timer
+# prunes them, or the disk fills silently.
+
+[llm]
+# LLM_MODEL / LLM_API_KEY / LLM_BASE_URL arrive via --override-with-envs.
+num_retries = 2
+retry_min_wait = 5
+retry_max_wait = 30
+# The 10x cost lever. Verify cache_read_input_tokens > 0 in the gateway logs on
+# night one. It works fine either way — you only notice on the invoice.
+caching_prompt = true
+native_tool_calling = true
+
+[agent]
+enable_prompt_extensions = true
+codeact_enable_browsing = false   # no overnight browsing — fewer injection vectors
+
+[sandbox]
+timeout = 180
